@@ -12,9 +12,11 @@ Dokumen [Monitoring & Controlling](docs/sprint-04/MONITORING_CONTROLLING.md) men
 
 ## Fitur aplikasi
 
-- Ringkasan jumlah bahan dan penanda stok yang sama dengan atau di bawah batas minimum.
+- Dashboard berupa infografis kondisi stok: bahan di batas minimum, kekurangan untuk dibeli, kapasitas per bahan, dan perkiraan produksi.
+- Halaman Resep tersendiri di sidebar untuk memilih dan mengatur resep, membuat resep baru, dan merencanakan jumlah loyang per hari.
 - Tambah, ubah, cari, saring, dan hapus bahan.
-- Catat stok masuk, stok keluar, dan penyesuaian berdasarkan hasil hitung fisik.
+- Catat pembelian, produksi, dan penyesuaian beberapa bahan sekaligus dengan satu catatan. Produksi dapat mengisi jumlah bahan dari resep per loyang.
+- Pilih antara resep brownies panggang fudgy dan brownies kukus cokelat, sesuaikan takaran per loyang, atau tambah pilihan resep sendiri di halaman Resep pada sidebar. Perkiraan di dashboard dan pengisian bahan produksi mengikuti resep terpilih.
 - Lihat pemberitahuan aktivitas setelah stok atau daftar bahan diubah. Pemberitahuan dan data tersimpan di browser pada perangkat yang sedang digunakan.
 - Cari dan saring riwayat berdasarkan teks dan periode, lalu unduh hasil yang tampil sebagai CSV.
 - Navigasi samping pada desktop dan bilah navigasi bawah pada ponsel.
