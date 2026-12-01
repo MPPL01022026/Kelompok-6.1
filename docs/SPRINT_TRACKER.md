@@ -1,6 +1,6 @@
 # Sprint Tracker - Kelompok 6.1
 
-Kami memakai tracker ini untuk melihat deliverable, penanggung jawab, status, dan keputusan tim. Kami menutup Sprint 3 pada 30 Oktober 2026 dan menyelesaikan paket penutupan dokumentasi pada 14 November 2026.
+Kami memakai tracker ini untuk melihat deliverable, penanggung jawab, status, dan keputusan tim. Seluruh lima sprint ditutup dalam kalender proyek pada 27 November 2026; paket akhir dikumpulkan pada 2 Desember 2026.
 
 ## Status deliverable
 
@@ -22,7 +22,8 @@ Kami memakai tracker ini untuk melihat deliverable, penanggung jawab, status, da
 | UI responsif Sprint 3 | Dara Anggun Fransisca | Selesai | Navigasi ponsel, keyboard, fokus, target sentuh |
 | Panduan dan QA Sprint 3 | Raisa Nurfaiza | Selesai | Panduan, checklist hasil, dan laporan |
 | Sprint 3 closeout | Seluruh tim | Selesai | Laporan Markdown/PDF, screenshot, wireframe, dan keputusan |
-| Tugas Tahap 4 - Monitoring & Controlling | Dara dan seluruh tim | Selesai 14 November 2026 | Perbandingan jadwal, manday, biaya, isu, perubahan scope, dan tindakan korektif |
+| Tugas Tahap 4 - Monitoring & Controlling | Dara dan seluruh tim | Selesai | Perbandingan jadwal, manday, biaya, isu, perubahan scope, dan tindakan korektif |
+| Produk akhir dan dokumentasi Sprint 5 | Seluruh tim | Selesai 27 November 2026 | Produk, hasil pengujian, evaluasi, lessons learned, laporan, dan presentasi |
 
 ## Kalender lima sprint
 
@@ -31,8 +32,8 @@ Kami memakai tracker ini untuk melihat deliverable, penanggung jawab, status, da
 | Sprint 1 | 7–11 September 2026 | Wawancara, charter, stakeholder, dan WBS | Selesai |
 | Sprint 2 | 12–23 Oktober 2026 | Kebutuhan, backlog, desain, estimasi, risiko, dan rencana | Selesai |
 | Sprint 3 | 26–30 Oktober 2026 | MVP, UI responsif, panduan, dan QA | Selesai |
-| Sprint 4 | 16–20 November 2026 | Validasi akhir, perbaikan prioritas, dan persiapan demonstrasi | Terjadwal |
-| Sprint 5 | 23–27 November 2026 | Serah produk dan laporan akhir | Terjadwal |
+| Sprint 4 | 16–20 November 2026 | Validasi akhir, perbaikan prioritas, dan persiapan demonstrasi | Selesai |
+| Sprint 5 | 23–27 November 2026 | Serah produk dan laporan akhir | Selesai |
 
 ## Review dan tindak lanjut
 
@@ -58,4 +59,5 @@ Kami memakai tracker ini untuk melihat deliverable, penanggung jawab, status, da
 - [Pelaksanaan Sprint 3](sprint-03/SPRINT_EXECUTION.md)
 - [Laporan Sprint 3](sprint-03/LAPORAN_PELAKSANAAN_SPRINT_3.md)
 - [Tahap 4 - Monitoring & Controlling](sprint-04/MONITORING_CONTROLLING.md)
+- [Paket Sprint 5](sprint-05/README.md)
 - [Roadmap proyek](../PLANNING.md)
