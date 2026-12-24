@@ -10,6 +10,12 @@ Produk akhir mencakup dashboard infografis, halaman Resep terpisah, pencatatan b
 
 Dokumen [Monitoring & Controlling](docs/sprint-04/MONITORING_CONTROLLING.md) mencatat jadwal, effort, biaya, isu, dan tindakan pengendalian proyek.
 
+## Akses produksi
+
+- URL: [https://daporbakes.vercel.app](https://daporbakes.vercel.app)
+- Username: `owner`
+- Password: `owner`
+
 ## Fitur aplikasi
 
 - Dashboard berupa infografis kondisi stok: bahan di batas minimum, kekurangan untuk dibeli, kapasitas per bahan, dan perkiraan produksi.
@@ -17,7 +23,7 @@ Dokumen [Monitoring & Controlling](docs/sprint-04/MONITORING_CONTROLLING.md) men
 - Tambah, ubah, cari, saring, dan hapus bahan.
 - Catat pembelian, produksi, dan penyesuaian beberapa bahan sekaligus dengan satu catatan. Produksi dapat mengisi jumlah bahan dari resep per loyang.
 - Pilih antara resep brownies panggang fudgy dan brownies kukus cokelat, sesuaikan takaran per loyang, atau tambah pilihan resep sendiri di halaman Resep pada sidebar. Perkiraan di dashboard dan pengisian bahan produksi mengikuti resep terpilih.
-- Lihat pemberitahuan aktivitas setelah stok atau daftar bahan diubah. Pemberitahuan dan data tersimpan di browser pada perangkat yang sedang digunakan.
+- Lihat pemberitahuan aktivitas setelah stok atau daftar bahan diubah. Data persediaan tersimpan di database cloud dan tersinkron antar sesi; pemberitahuan disimpan di browser.
 - Cari dan saring riwayat berdasarkan teks dan periode, lalu unduh hasil yang tampil sebagai CSV.
 - Navigasi samping pada desktop dan bilah navigasi bawah pada ponsel.
 
@@ -66,9 +72,9 @@ Gambar berikut adalah cuplikan baseline Sprint 3; perbaikan Sprint 4 disebutkan 
 - [Monitoring & Controlling](docs/sprint-04/MONITORING_CONTROLLING.md)
 - [Paket Sprint 5](docs/sprint-05/README.md)
 
-## Batas prototipe
+## Penyimpanan data
 
-Aplikasi menyimpan data pada localStorage browser dan perangkat yang sedang digunakan. Data tidak tersinkron antarperangkat dan tidak memiliki akun, database bersama, atau backup cloud. Ekspor CSV memuat riwayat yang sedang tampil dan bukan backup lengkap aplikasi. Autentikasi, master pemasok, histori harga, dan rekomendasi pembelian otomatis tetap berada di backlog pengembangan lanjutan.
+Aplikasi memakai login dan database cloud untuk menyimpan serta menyinkronkan persediaan antar sesi. Pemberitahuan aktivitas disimpan di browser pada perangkat yang sedang digunakan. Ekspor CSV memuat riwayat yang sedang tampil dan bukan backup lengkap aplikasi.
 
 ## Tim dan kontribusi Sprint 3
 
