@@ -230,3 +230,54 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .stock-infographic-panel .purchase-empty{min-height:190px}
 @media(max-width:900px){.recipes-layout{grid-template-columns:minmax(0,1fr)}.recipe-capacity-panel{min-height:0}}
 @media(max-width:620px){.stock-infographic-row{padding:11px}.stock-infographic-top{grid-template-columns:minmax(90px,1.2fr) minmax(70px,.8fr) minmax(65px,.75fr);gap:7px}.stock-infographic-top>span:last-child{grid-column:2/4;display:flex!important;flex-direction:row!important;justify-content:flex-end;gap:5px!important}.stock-infographic-top>span:last-child small{align-self:center}.stock-infographic-name{grid-row:1/3}.recipe-manager-body{padding:12px}.recipe-ingredients-list{grid-template-columns:1fr}.capacity-breakdown-row{grid-template-columns:minmax(65px,.7fr) minmax(40px,1fr) 26px}}
+
+.logout-form{display:flex;align-items:center}
+.logout-button{width:29px;height:29px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#84796b}
+.logout-button:hover{background:#f0ece5;color:#a35e42}
+.login-shell{min-height:100vh;display:grid;grid-template-columns:minmax(330px,.92fr) minmax(380px,1.08fr);background:var(--ground)}
+.login-story{position:relative;min-height:100vh;overflow:hidden;padding:44px clamp(30px,6vw,88px) 31px;display:flex;flex-direction:column;background:#4b382b;color:#f7f0e5}
+.login-wordmark{position:relative;z-index:1;display:flex;align-items:center;gap:12px;color:#fff9ef;text-decoration:none}
+.login-wordmark>span{width:40px;height:40px;border:1px solid #c3a77c77;border-radius:50%;display:grid;place-items:center;color:#dac59c}
+.login-wordmark strong{font:600 20px var(--serif);letter-spacing:-.5px}
+.login-wordmark small{display:block;margin-top:2px;color:#c7b9a5;font:700 8px var(--sans);letter-spacing:2px}
+.login-story-copy{position:relative;z-index:1;max-width:510px;margin:auto 0}
+.login-story-copy>p{max-width:270px;margin:0 0 18px;color:#d7c4ae;font:500 16px var(--serif)}
+.login-story-copy h1{max-width:470px;margin:0;color:#fff9ef;font:600 clamp(36px,4vw,58px)/1.07 var(--serif);letter-spacing:-1.2px}
+.login-grain-mark{position:absolute;right:-19px;bottom:95px;color:#c3a77c24;transform:rotate(-18deg)}
+.login-story-foot{position:relative;z-index:1;display:flex;align-items:center;gap:10px;color:#c7b9a5;font-size:9px}
+.login-story-foot i{width:4px;height:4px;border-radius:50%;background:#c7a878}
+.login-main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:44px 42px 24px;background:#f6f2e9}
+.login-card{width:min(100%,390px);padding:38px 40px 27px;background:#fffefa;box-shadow:0 14px 42px #35251b0b}
+.login-lock{width:34px;height:34px;display:grid;place-items:center;background:#eaf0e5;color:#637b59}
+.login-kicker{margin:24px 0 8px;color:#908474;font-size:8px;font-weight:700;letter-spacing:1.4px}
+.login-card h2{margin:0;color:#342a20;font:600 29px/1.2 var(--serif);letter-spacing:-.5px}
+.login-intro{max-width:290px;margin:9px 0 26px;color:#898174;font-size:10px;line-height:1.6}
+.login-form{display:grid;gap:8px}
+.login-form label{margin-top:7px;color:#62574a;font-size:9px;font-weight:700}
+.login-form input{height:42px;width:100%;padding:0 11px;border:1px solid #e5dfd4;border-radius:3px;background:#fffefa;color:#31291f;font-size:11px}
+.login-form input:focus{border-color:#91a07c}
+.login-error{margin:4px 0 0;padding:9px 10px;border-left:2px solid #a35e42;background:#f8f1e9;color:#8d4f38;font-size:9px;line-height:1.5}
+.login-submit{height:43px;margin-top:11px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;border:0;border-radius:3px;background:#536c4e;color:#fffaf0;font-size:10px;font-weight:700}
+.login-submit:hover{background:#43583f}
+.login-submit:disabled{opacity:.7;cursor:wait}
+.login-submit span{font-size:16px}
+.login-card-foot{margin-top:22px;padding-top:14px;display:flex;align-items:center;gap:7px;border-top:1px solid #eee9df;color:#948a7c;font-size:8px}
+.login-card-foot i{width:5px;height:5px;border-radius:50%;background:#78916c}
+.login-footer{width:min(100%,390px);margin-top:18px;color:#958b7d;font-size:8px}
+.login-footer span{padding:0 5px;color:#c2b6a4}
+@media(max-width:760px){.login-shell{grid-template-columns:1fr}.login-story{min-height:240px;padding:25px 25px 22px}.login-story-copy{margin:40px 0 34px}.login-story-copy>p{margin-bottom:8px;font-size:13px}.login-story-copy h1{max-width:400px;font-size:36px}.login-grain-mark{right:9px;bottom:5px}.login-grain-mark svg{width:75px;height:75px}.login-main{min-height:calc(100vh - 240px);justify-content:flex-start;padding:27px 20px 24px}.login-card{padding:28px 25px 22px}.login-kicker{margin-top:18px}}
+
+.sync-status{display:flex;align-items:center;gap:7px;color:#728268;font-size:10px;white-space:nowrap}
+.sync-status i{height:6px;width:6px;flex:0 0 6px;border-radius:50%;background:#78916c}
+.sync-status.sync-saving i,.sync-status.sync-loading i{background:#b48b4e;animation:sync-pulse 1.1s ease-in-out infinite alternate}
+.sync-status.sync-error,.sync-status.sync-conflict{color:#a35e42}
+.sync-status.sync-error i,.sync-status.sync-conflict i{background:#a35e42}
+.sync-status button{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.sync-gate{min-height:100dvh;display:grid;place-items:center;padding:28px;background:var(--ground);color:var(--ink)}
+.sync-gate-card{width:min(100%,520px);padding:38px;border:1px solid var(--rule);border-radius:8px;background:var(--paper);box-shadow:0 18px 56px #342b1d0b}
+.sync-gate-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--sage-pale);color:var(--sage)}
+.sync-gate-card>.kicker{margin:22px 0 9px;color:var(--muted);font-size:10px;letter-spacing:1.7px}
+.sync-gate-card h1{margin:0;font:600 29px/1.12 var(--serif)}
+.sync-gate-card>p:not(.kicker){margin:12px 0 22px;color:var(--muted);font-size:14px;line-height:1.65}
+@keyframes sync-pulse{from{opacity:.45}to{opacity:1}}
+@media(max-width:800px){.sync-status{font-size:8px;gap:4px}.sync-status button{padding:0}.sync-gate-card{padding:27px 22px}.sync-gate-card h1{font-size:25px}}.account .account-role{display:inline-flex;align-items:center;width:max-content;padding:2px 7px;border-radius:999px;background:#dcc99f;color:#4f3928;font-size:8px;font-weight:700;letter-spacing:.35px;margin-top:4px}

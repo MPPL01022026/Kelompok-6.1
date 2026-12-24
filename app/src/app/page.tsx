@@ -4,15 +4,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownLeft, ArrowDownRight, ArrowLeftRight, ArrowUpRight, Bell,
   BookOpen, Check, CircleHelp, Download, History, Leaf,
-  Package, Plus, Search, Settings2, Trash2, Wheat, X,
+  LogOut, Package, Plus, Search, Settings2, Trash2, Wheat, X,
 } from "lucide-react";
 import {
   DEFAULT_RECIPES, formatDate, formatQuantity, getRecipeCapacity, getStock, INITIAL_STATE,
   type Ingredient, type InventoryState, type Movement, type MovementType, type Recipe,
 } from "@/lib/inventory";
+import type { SharedState, VersionedSharedState } from "@/lib/shared-state";
 
 type View = "overview" | "ingredients" | "recipes" | "history";
 type Dialog = "movement" | "ingredient" | "edit" | "delete" | "recipe" | "newRecipe" | null;
+type SyncStatus = "loading" | "synced" | "saving" | "error" | "conflict";
 const storageKey = "bag-dapoorbakes-inventory-v3";
 const previousStorageKey = "bag-dapoorbakes-inventory-v2";
 const legacyStorageKey = "bag-dapoorbakes-inventory-v1";
@@ -22,12 +24,23 @@ const previousDemoOpeningBalances: Record<string, number> = { eggs: 24, sugar: 4
 
 type InventoryNotification = { id: string; title: string; detail: string; createdAt: string; read: boolean };
 
+function serializeSharedData(data: SharedState) {
+  return JSON.stringify({ inventory: data.inventory, dailyTraysPerDay: data.dailyTraysPerDay });
+}
+
 function readSavedNotifications(): InventoryNotification[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(notificationStorageKey) ?? "[]");
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((item): item is InventoryNotification => !!item && typeof item.id === "string" && typeof item.title === "string" && typeof item.detail === "string" && typeof item.createdAt === "string" && Number.isFinite(Date.parse(item.createdAt)) && typeof item.read === "boolean").slice(0, 20);
   } catch { return []; }
+}
+
+function readSavedDailyTarget() {
+  try {
+    const savedTarget = Number(localStorage.getItem(dailyTrayTargetStorageKey));
+    return Number.isFinite(savedTarget) && savedTarget > 0 ? String(savedTarget) : "1";
+  } catch { return "1"; }
 }
 
 function readSavedState(): InventoryState {
@@ -236,6 +249,9 @@ export default function Home() {
   const notificationRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<InventoryState>(INITIAL_STATE);
   const [ready, setReady] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("loading");
+  const [syncRetryKey, setSyncRetryKey] = useState(0);
+  const [currentUser, setCurrentUser] = useState("owner");
   const [notifications, setNotifications] = useState<InventoryNotification[]>([]);
   const [notificationsReady, setNotificationsReady] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -250,9 +266,128 @@ export default function Home() {
   const [period, setPeriod] = useState("Semua waktu");
   const [toast, setToast] = useState("");
   const [today, setToday] = useState("");
-  useEffect(() => { setState(readSavedState()); setReady(true); setNotifications(readSavedNotifications()); setNotificationsReady(true); const savedTarget = Number(localStorage.getItem(dailyTrayTargetStorageKey)); if (Number.isFinite(savedTarget) && savedTarget > 0) setDailyTraysPerDay(String(savedTarget)); setToday(new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())); }, []);
-  useEffect(() => { if (ready) { try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { setToast("Penyimpanan browser penuh. Unduh riwayat stok sebagai CSV."); } } }, [state, ready]);
-  useEffect(() => { const target = Number(dailyTraysPerDay); if (!ready || !Number.isFinite(target) || target <= 0) return; try { localStorage.setItem(dailyTrayTargetStorageKey, String(target)); } catch {} }, [dailyTraysPerDay, ready]);
+  const revisionRef = useRef(0);
+  const syncedSnapshotRef = useRef("");
+  const stateRef = useRef(state);
+  const dailyTargetRef = useRef(dailyTraysPerDay);
+  const syncStatusRef = useRef<SyncStatus>("loading");
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const pollBusyRef = useRef(false);
+  syncStatusRef.current = syncStatus;
+
+  useEffect(() => {
+    let active = true;
+    const localDailyTarget = readSavedDailyTarget();
+    setDailyTraysPerDay(localDailyTarget);
+    setNotifications(readSavedNotifications());
+    setNotificationsReady(true);
+    setToday(new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()));
+
+    const loadSharedState = async () => {
+      try {
+        const identityResponse = await fetch("/api/auth/session", { cache: "no-store" });
+        if (identityResponse.ok) {
+          const identity = await identityResponse.json() as { username?: unknown };
+          if (typeof identity.username === "string") setCurrentUser(identity.username);
+        }
+        const response = await fetch("/api/inventory", { cache: "no-store" });
+        if (!response.ok) throw new Error("Shared storage could not be loaded.");
+        let remote = await response.json() as VersionedSharedState;
+        if (!remote.data || remote.revision === 0) {
+          const legacyData: SharedState = { inventory: readSavedState(), dailyTraysPerDay: localDailyTarget };
+          const initialized = await fetch("/api/inventory", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ expectedRevision: 0, data: legacyData }),
+          });
+          const result = await initialized.json() as VersionedSharedState;
+          if (initialized.status === 409) remote = result;
+          else if (!initialized.ok) throw new Error("Shared storage could not be initialized.");
+          else remote = result;
+        }
+        if (!active) return;
+        if (!remote.data || remote.revision < 1) throw new Error("Shared storage returned invalid data.");
+        revisionRef.current = remote.revision;
+        syncedSnapshotRef.current = serializeSharedData(remote.data);
+        stateRef.current = remote.data.inventory;
+        dailyTargetRef.current = remote.data.dailyTraysPerDay;
+        setState(remote.data.inventory);
+        setDailyTraysPerDay(remote.data.dailyTraysPerDay);
+        setReady(true);
+        setSyncStatus("synced");
+      } catch {
+        if (active) setSyncStatus("error");
+      }
+    };
+
+    void loadSharedState();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => { stateRef.current = state; }, [state]);
+  useEffect(() => { dailyTargetRef.current = dailyTraysPerDay; }, [dailyTraysPerDay]);
+  useEffect(() => {
+    if (!ready) return;
+    const data: SharedState = { inventory: state, dailyTraysPerDay };
+    const serialized = serializeSharedData(data);
+    if (serialized === syncedSnapshotRef.current || syncStatusRef.current === "conflict") return;
+
+    const timer = window.setTimeout(() => {
+      saveQueueRef.current = saveQueueRef.current.then(async () => {
+        if (serialized === syncedSnapshotRef.current || syncStatusRef.current === "conflict") return;
+        setSyncStatus("saving");
+        try {
+          const response = await fetch("/api/inventory", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ expectedRevision: revisionRef.current, data }),
+          });
+          const result = await response.json() as VersionedSharedState;
+          if (response.status === 409) {
+            setSyncStatus("conflict");
+            setToast("Data berubah di perangkat lain. Muat versi terbaru sebelum melanjutkan.");
+            return;
+          }
+          if (!response.ok || !result.data) throw new Error("Shared storage could not save the update.");
+          revisionRef.current = result.revision;
+          syncedSnapshotRef.current = serialized;
+          setSyncStatus("synced");
+        } catch {
+          setSyncStatus("error");
+        }
+      });
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [state, dailyTraysPerDay, ready, syncRetryKey]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setInterval(async () => {
+      if (syncStatusRef.current !== "synced" || pollBusyRef.current) return;
+      const current = serializeSharedData({ inventory: stateRef.current, dailyTraysPerDay: dailyTargetRef.current });
+      if (current !== syncedSnapshotRef.current) return;
+      pollBusyRef.current = true;
+      try {
+        const response = await fetch("/api/inventory", { cache: "no-store" });
+        if (!response.ok) throw new Error("Shared storage could not be refreshed.");
+        const remote = await response.json() as VersionedSharedState;
+        if (remote.data && remote.revision > revisionRef.current) {
+          revisionRef.current = remote.revision;
+          syncedSnapshotRef.current = serializeSharedData(remote.data);
+          stateRef.current = remote.data.inventory;
+          dailyTargetRef.current = remote.data.dailyTraysPerDay;
+          setState(remote.data.inventory);
+          setDailyTraysPerDay(remote.data.dailyTraysPerDay);
+        }
+      } catch {
+        setSyncStatus("error");
+      } finally {
+        pollBusyRef.current = false;
+      }
+    }, 5_000);
+    return () => window.clearInterval(timer);
+  }, [ready]);
+
   useEffect(() => { if (notificationsReady) { try { localStorage.setItem(notificationStorageKey, JSON.stringify(notifications)); } catch { setToast("Penyimpanan browser penuh. Pemberitahuan terbaru tidak dapat disimpan."); } } }, [notifications, notificationsReady]);
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(""), 3000); return () => window.clearTimeout(timer); }, [toast]);
   useEffect(() => {
@@ -363,6 +498,31 @@ export default function Home() {
     setDialog(null); setEditingRecipe(undefined); notify("Pilihan resep disimpan dan dipakai untuk perkiraan stok.");
   };
 
+  const refreshSharedData = async () => {
+    setSyncStatus("loading");
+    try {
+      const response = await fetch("/api/inventory", { cache: "no-store" });
+      if (!response.ok) throw new Error("Shared storage could not be refreshed.");
+      const remote = await response.json() as VersionedSharedState;
+      if (!remote.data || remote.revision < 1) throw new Error("Shared storage returned invalid data.");
+      revisionRef.current = remote.revision;
+      syncedSnapshotRef.current = serializeSharedData(remote.data);
+      stateRef.current = remote.data.inventory;
+      dailyTargetRef.current = remote.data.dailyTraysPerDay;
+      setState(remote.data.inventory);
+      setDailyTraysPerDay(remote.data.dailyTraysPerDay);
+      setSyncStatus("synced");
+      setToast("Data terbaru dari cloud dimuat.");
+    } catch {
+      setSyncStatus("error");
+    }
+  };
+
+  if (!ready) {
+    const unavailable = syncStatus === "error";
+    return <main className="sync-gate"><section className="sync-gate-card"><span className="sync-gate-mark"><Wheat size={22} /></span><p className="kicker">DAPORBAKES · STOK BAHAN</p><h1>{unavailable ? "Data bersama belum dapat dibuka." : "Memuat data stok bersama…"}</h1><p>{unavailable ? "Periksa koneksi, lalu coba lagi. Data stok tetap tersimpan di penyimpanan cloud." : "Mengambil stok, resep, dan riwayat terbaru dari cloud."}</p>{unavailable && <button className="button primary" type="button" onClick={() => window.location.reload()}>Coba lagi</button>}</section></main>;
+  }
+
   return <div className="workspace">
     <aside className="rail">
       <a className="wordmark" href="#overview" onClick={() => changeView("overview")}><span className="wordmark-icon"><Wheat size={20} /></span><span><strong>Dapor<span>bakes</span></strong><small>BUKU STOK</small></span></a>
@@ -373,10 +533,10 @@ export default function Home() {
         <button className={view === "recipes" ? "rail-link active" : "rail-link"} onClick={() => changeView("recipes")}><BookOpen size={17} />Resep<span className="rail-count">{state.recipes.length}</span></button>
         <button className={view === "history" ? "rail-link active" : "rail-link"} onClick={() => changeView("history")}><History size={17} />Riwayat stok</button>
       </nav>
-      <div className="rail-bottom"><div className="stock-note"><span className="note-stamp"><Leaf size={14} /></span><p>Catat pembelian, pemakaian, dan hasil hitung fisik agar stok tetap akurat.</p><button onClick={() => changeView("ingredients")}>Periksa daftar bahan <span>↗</span></button></div><div className="account"><span className="account-avatar">L</span><span><strong>Data lokal</strong><small>Tidak tersinkron</small></span><button aria-label="Tentang penyimpanan data" onClick={() => notify("Data tersimpan di browser ini dan tidak tersinkron ke perangkat lain.")}><CircleHelp size={16} /></button></div></div>
+      <div className="rail-bottom"><div className="stock-note"><span className="note-stamp"><Leaf size={14} /></span><p>Catat pembelian, pemakaian, dan hasil hitung fisik agar stok tetap akurat.</p><button onClick={() => changeView("ingredients")}>Periksa daftar bahan <span>↗</span></button></div><div className="account"><span className="account-avatar">{currentUser.slice(0, 1).toUpperCase()}</span><span><strong>{currentUser}</strong><small className="account-role">Owner</small></span><button aria-label="Tentang pengguna yang masuk" onClick={() => notify("Pengguna yang masuk: " + currentUser + " · Owner.")}><CircleHelp size={16} /></button></div></div>
     </aside>
     <main className="main-column">
-      <header className="masthead"><div className="crumb">Dapur <span>/</span> <strong>{view === "overview" ? "Dashboard" : view === "ingredients" ? "Daftar bahan" : view === "recipes" ? "Resep" : "Riwayat stok"}</strong></div><div className="masthead-right"><span className="today" suppressHydrationWarning>{today}</span><div ref={notificationRef} className="notification-area"><button className={`reminder ${lowStock.length || notifications.some((item) => !item.read) ? "has-alert" : ""}`} aria-label={`Pemberitahuan${notifications.some((item) => !item.read) ? `, ${notifications.filter((item) => !item.read).length} belum dibaca` : ""}`} aria-expanded={notificationsOpen} aria-controls="notification-panel" onClick={toggleNotifications}><Bell size={17} />{notifications.some((item) => !item.read) ? <span className="notification-count">{notifications.filter((item) => !item.read).length > 9 ? "9+" : notifications.filter((item) => !item.read).length}</span> : lowStock.length > 0 && <i />}</button>{notificationsOpen && <section id="notification-panel" className="notification-panel" aria-label="Pemberitahuan"><div className="notification-heading"><div><strong>Pemberitahuan</strong><small>Perubahan pada daftar stok</small></div><button aria-label="Tutup pemberitahuan" onClick={() => setNotificationsOpen(false)}><X size={15} /></button></div>{lowStock.length > 0 && <button className="notification-low-stock" onClick={() => { setNotificationsOpen(false); changeView("ingredients"); setGroup("Semua kelompok"); }}><Bell size={15} /><span><strong>{lowStock.length} bahan perlu dicek</strong><small>{lowStock.map(({ ingredient }) => ingredient.name).join(", ")}</small></span><ArrowDownRight size={14} /></button>}{notifications.length > 0 ? <div className="notification-list">{notifications.map((item) => <article className={`notification-item ${item.read ? "" : "unread"}`} key={item.id}><span className="notification-check"><Check size={13} /></span><div><strong>{item.title}</strong><p>{item.detail}</p><time suppressHydrationWarning>{ready ? formatDate(item.createdAt) : ""}</time></div></article>)}</div> : lowStock.length === 0 ? <div className="notification-empty"><Bell size={19} /><strong>Belum ada pemberitahuan</strong><span>Perubahan stok atau bahan akan muncul di sini.</span></div> : <p className="notification-caption">Aktivitas terbaru akan muncul di sini.</p>}</section>}</div><span className="head-rule" /><span className="local-status"><i /> Data tersimpan di perangkat ini</span></div></header>
+      <header className="masthead"><div className="crumb">Dapur <span>/</span> <strong>{view === "overview" ? "Dashboard" : view === "ingredients" ? "Daftar bahan" : view === "recipes" ? "Resep" : "Riwayat stok"}</strong></div><div className="masthead-right"><span className="today" suppressHydrationWarning>{today}</span><div ref={notificationRef} className="notification-area"><button className={`reminder ${lowStock.length || notifications.some((item) => !item.read) ? "has-alert" : ""}`} aria-label={`Pemberitahuan${notifications.some((item) => !item.read) ? `, ${notifications.filter((item) => !item.read).length} belum dibaca` : ""}`} aria-expanded={notificationsOpen} aria-controls="notification-panel" onClick={toggleNotifications}><Bell size={17} />{notifications.some((item) => !item.read) ? <span className="notification-count">{notifications.filter((item) => !item.read).length > 9 ? "9+" : notifications.filter((item) => !item.read).length}</span> : lowStock.length > 0 && <i />}</button>{notificationsOpen && <section id="notification-panel" className="notification-panel" aria-label="Pemberitahuan"><div className="notification-heading"><div><strong>Pemberitahuan</strong><small>Perubahan pada daftar stok</small></div><button aria-label="Tutup pemberitahuan" onClick={() => setNotificationsOpen(false)}><X size={15} /></button></div>{lowStock.length > 0 && <button className="notification-low-stock" onClick={() => { setNotificationsOpen(false); changeView("ingredients"); setGroup("Semua kelompok"); }}><Bell size={15} /><span><strong>{lowStock.length} bahan perlu dicek</strong><small>{lowStock.map(({ ingredient }) => ingredient.name).join(", ")}</small></span><ArrowDownRight size={14} /></button>}{notifications.length > 0 ? <div className="notification-list">{notifications.map((item) => <article className={`notification-item ${item.read ? "" : "unread"}`} key={item.id}><span className="notification-check"><Check size={13} /></span><div><strong>{item.title}</strong><p>{item.detail}</p><time suppressHydrationWarning>{ready ? formatDate(item.createdAt) : ""}</time></div></article>)}</div> : lowStock.length === 0 ? <div className="notification-empty"><Bell size={19} /><strong>Belum ada pemberitahuan</strong><span>Perubahan stok atau bahan akan muncul di sini.</span></div> : <p className="notification-caption">Aktivitas terbaru akan muncul di sini.</p>}</section>}</div><span className="head-rule" /><span className={`sync-status sync-${syncStatus}`} role="status"><i />{syncStatus === "synced" ? "Tersinkron ke cloud" : syncStatus === "saving" || syncStatus === "loading" ? "Menyimpan perubahan…" : syncStatus === "conflict" ? "Data berubah di perangkat lain" : "Sinkronisasi terhenti"}{syncStatus === "error" && <button type="button" onClick={() => setSyncRetryKey((value) => value + 1)}>Coba lagi</button>}{syncStatus === "conflict" && <button type="button" onClick={refreshSharedData}>Muat terbaru</button>}</span><span className="head-rule" /><form className="logout-form" action="/api/auth/logout" method="post"><button className="logout-button" type="submit" aria-label="Keluar" title="Keluar"><LogOut size={16} /></button></form></div></header>
       <div className="page">
         <section className="page-title"><div><span className="kicker"><span className="kicker-line" />STOK DAPUR <span>·</span> <span suppressHydrationWarning>{today ? today.toLocaleUpperCase("id-ID") : ""}</span></span><h1>{view === "overview" ? "Dashboard" : view === "ingredients" ? "Daftar bahan" : view === "recipes" ? "Resep" : "Riwayat stok"}</h1><p>{view === "overview" ? "Ringkasan visual kondisi persediaan dan kapasitas produksi." : view === "ingredients" ? "Kelola bahan dan catat perubahan stok sekaligus." : view === "recipes" ? "Pilih resep, atur takaran per loyang, dan rencanakan produksi." : "Lihat bahan masuk, pemakaian, dan penyesuaian stok."}</p></div><div className="title-actions">{view === "ingredients" ? <><button className="button secondary" onClick={() => startMovement()}><Plus size={16} />Catat stok sekaligus</button><button className="button primary" onClick={() => setDialog("ingredient")}><Plus size={16} />Tambah bahan</button></> : view === "recipes" ? <button className="button primary" onClick={openNewRecipe}><Plus size={16} />Tambah resep</button> : view === "history" ? <><button className="button secondary" onClick={exportCsv}><Download size={15} />Unduh CSV</button><button className="button primary" onClick={() => startMovement()}><Plus size={16} />Catat stok sekaligus</button></> : null}</div></section>
 
@@ -413,7 +573,7 @@ export default function Home() {
 
         {view === "history" && <section className="history-book panel"><div className="ledger-heading"><div><span className="kicker">RIWAYAT STOK</span><h2>Semua perubahan <span className="count-mark">{String(filteredMovements.length).padStart(2, "0")}</span></h2></div><div className="ledger-tools"><label className="search-control"><Search size={15} /><input aria-label="Cari riwayat stok" placeholder="Cari bahan atau catatan" value={query} onChange={(event) => setQuery(event.target.value)} /><kbd>/</kbd></label><select className="group-select period-select" aria-label="Pilih rentang waktu" value={period} onChange={(event) => setPeriod(event.target.value)}><option>Semua waktu</option><option>7 hari terakhir</option><option>30 hari terakhir</option></select></div></div><div className="history-columns"><span>BAHAN &amp; CATATAN</span><span>JENIS PERUBAHAN</span><span>WAKTU</span><span>JUMLAH</span></div>{filteredMovements.map((movement) => { const ingredient = state.ingredients.find((item) => item.id === movement.ingredientId); const incoming = movement.type === "in" || (movement.type === "adjustment" && movement.quantity > 0); const deltaSign = movement.type === "out" ? "−" : movement.quantity >= 0 ? "+" : "−"; return <div className="history-row" key={movement.id}><div className="history-name"><span className={`recent-glyph ${incoming ? "glyph-in" : "glyph-out"}`}>{movement.type === "adjustment" ? <ArrowLeftRight size={15} /> : incoming ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span><strong>{ingredient?.name ?? "Bahan tidak ditemukan"}</strong><small>{movement.note}</small></span></div><span className="history-kind"><i className={incoming ? "kind-in" : "kind-out"} />{movementLabel(movement.type)}</span><time suppressHydrationWarning>{ready ? formatDate(movement.createdAt) : ""}</time><strong className={incoming ? "qty-in" : "qty-out"}>{deltaSign}{formatQuantity(Math.abs(movement.quantity))} <small>{ingredient?.unit}</small></strong></div>; })}{filteredMovements.length === 0 && <div className="empty-ledger"><Search size={22} /><strong>Tidak ada perubahan yang cocok</strong><span>Coba kata kunci atau rentang waktu lain.</span></div>}<div className="ledger-foot"><span>Menampilkan {filteredMovements.length} perubahan{period !== "Semua waktu" ? ` · ${period}` : ""}.</span><button onClick={exportCsv}><Download size={14} />Unduh CSV</button></div></section>}
 
-        <footer className="page-end"><span>Daporbakes <i>·</i> Catatan stok bahan</span><span>Prototipe lokal · v0.3</span></footer>
+        <footer className="page-end"><span>Daporbakes <i>·</i> Catatan stok bahan</span><span>Versi 1.0 · Sinkronisasi cloud</span></footer>
       </div>
       <nav className="mobile-nav" aria-label="Navigasi stok">
         <button className={view === "overview" ? "active" : ""} aria-current={view === "overview" ? "page" : undefined} onClick={() => changeView("overview")}><Wheat size={17} /><span>Dashboard</span></button>
